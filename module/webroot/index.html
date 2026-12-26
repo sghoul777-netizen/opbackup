@@ -103,7 +103,9 @@ $('go').onclick=()=>{
 
 async function flashPanel(card,name){
   const old=card.querySelector('.flash');if(old){old.remove();return}
-  const r=await sh(`ls -1 "${O}/${name}/partitions" | sed -n 's/\\.img$//p'`);
+  const r=await sh(name.endsWith('.zip')
+    ?`unzip -l "${O}/${name}" | grep -o 'partitions/[A-Za-z0-9_.-]*\\.img' | sed 's|.*/||;s/\\.img$//'`
+    :`ls -1 "${O}/${name}/partitions" | sed -n 's/\\.img$//p'`);
   const parts=r.out.trim().split('\n').filter(x=>NAME.test(x));
   const f=el('div','flash'),boxes=[];
   for(const p of parts){
@@ -126,24 +128,24 @@ async function flashPanel(card,name){
   f.append(box);card.append(f);
 }
 async function load(){
-  const r=await sh(`ls -1r ${O} | while read d; do [ -d "${O}/$d" ] && echo "$d|$(du -sh "${O}/$d" | cut -f1)"; done`);
+  const r=await sh(`ls -1r ${O} | while read d; do [ -e "${O}/$d" ] && echo "$d|$(du -sh "${O}/$d" | cut -f1)"; done`);
   const f=await sh(`df -h /data | awk 'END{print $4}'`);
   if(f.out.trim())$('free').textContent='Свободно '+f.out.trim()+' · Память/PhoneBackup';
   const L=$('list');L.textContent='';
   const items=r.out.trim().split('\n').filter(x=>/^\d{4}-[\d_-]+\|/.test(x));
   if(!items.length){const c=el('div','card'),row=el('div','row');row.append(el('div','','Копий пока нет'));c.append(row);L.append(c);return}
   for(const it of items){
-    const [name,size]=it.split('|');
+    const [name,size]=it.split('|'),zip=name.endsWith('.zip');
     const c=el('div','card');c.style.marginBottom='12px';
-    const row=el('div','row'),d=el('div'),[day,time]=name.split('_');
-    d.append(el('b','',day+'  '+time.replace(/-/g,':')),el('small','',size));row.append(d);
+    const row=el('div','row'),d=el('div'),[day,time]=name.replace('.zip','').split('_');
+    d.append(el('b','',day+'  '+time.replace(/-/g,':')),el('small','',size+(zip?' · zip':'')));row.append(d);
     const b=el('div','btns');
     const add=(t,fn,cls)=>{const x=el('button',cls,t);x.disabled=busy;x.onclick=fn;b.append(x)};
     add('Проверить',()=>start('restore.sh verify '+name));
     add('Разделы…',()=>flashPanel(c,name),'danger');
     add('Модули',()=>confirm('Восстановить root-модули? Несовместимый модуль может вызвать бутлуп.')&&start(`restore.sh ${name} modules`));
     add('LSPosed',()=>confirm('Восстановить LSPosed-модули и заменить их настройки?')&&start(`restore.sh ${name} lsposed`));
-    add('Удалить',async()=>{if(!busy&&confirm('Удалить копию '+name+'?')){await sh(`rm -r -- '/data/media/0/PhoneBackup/${name}'`);load()}},'danger');
+    add('Удалить',async()=>{if(!busy&&confirm('Удалить копию '+name+'?')){await sh(zip?`rm -- '/data/media/0/PhoneBackup/${name}'`:`rm -r -- '/data/media/0/PhoneBackup/${name}'`);load()}},'danger');
     c.append(row,b);L.append(c);
   }
 }

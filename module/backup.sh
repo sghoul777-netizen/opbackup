@@ -11,8 +11,8 @@ TMP=$OUT/.$NAME.part
 mkdir -p "$TMP" || { status error 0 "Нет доступа к памяти"; exit 1; }
 : > "$OUT/.nomedia"
 status run 1 "Подготовка"
-for d in "$OUT"/.*.part; do  # остатки прерванных копий
-  [ -d "$d" ] && [ "$d" != "$TMP" ] && rm -rf "${d:?}"
+for d in "$OUT"/.*.part "$OUT"/.restore.*; do  # остатки прерванных операций
+  [ -e "$d" ] && [ "$d" != "$TMP" ] && rm -rf "${d:?}"
 done
 SLOT=$(getprop ro.boot.slot_suffix)
 
@@ -130,17 +130,29 @@ fi
   echo "errors=$ERRORS"
 } > "$TMP/info.txt"
 cp "$STATE/log" "$TMP/log.txt"
-mv "$TMP" "$OUT/$NAME"
-log "Папка: PhoneBackup/$NAME"
+status run 96 "Сжатие в zip"
+ZIP=$OUT/.$NAME.zip.part
+if zip_dir "$TMP" "$ZIP" && mv "$ZIP" "$OUT/$NAME.zip"; then
+  rm -rf "${TMP:?}"
+  log "Архив: PhoneBackup/$NAME.zip"
+else
+  rm -f "$ZIP"
+  mv "$TMP" "$OUT/$NAME"
+  log "zip не собран (больше 2 ГБ или нет места), копия оставлена папкой $NAME"
+fi
+rm -f "$ZIP.gz" "$STATE/zip.cd" "$STATE/zip.list"
 
+info_of() {
+  case "$1" in *.zip) unzip -p "$OUT/$1" info.txt;; *) cat "$OUT/$1/info.txt";; esac 2>/dev/null
+}
 # оставить KEEP последних копий; самая свежая без ошибок не удаляется никогда
 KEEP=3
 [ -f "$STATE/config" ] && . "$STATE/config"
 if [ "$KEEP" -gt 0 ]; then
   n=0; good=0
-  for d in $(ls -1r "$OUT" | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}$'); do
+  for d in $(ls -1r "$OUT" | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}(\.zip)?$'); do
     n=$((n+1))
-    if [ $good = 0 ] && grep -qx 'errors=0' "$OUT/$d/info.txt" 2>/dev/null; then good=1; continue; fi
+    if [ $good = 0 ] && info_of "$d" | grep -qx 'errors=0'; then good=1; continue; fi
     [ $n -le "$KEEP" ] && continue
     rm -rf "${OUT:?}/${d:?}" && log "удалена старая копия $d"
   done

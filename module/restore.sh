@@ -4,9 +4,15 @@
 MODE=restore
 case "$1" in verify|flash) MODE=$1; shift;; esac
 NAME=$1; shift
-valid_name "$NAME" && [ -d "$OUT/$NAME" ] || { echo "Копия не найдена"; exit 1; }
+valid_name "$NAME" && [ -e "$OUT/$NAME" ] || { echo "Копия не найдена"; exit 1; }
 DIR=$OUT/$NAME
 lock
+case "$NAME" in *.zip)
+  DIR=$OUT/.restore.$$
+  trap 'rm -rf "${OUT:?}/.restore.$$" "${STATE:?}/lock"' EXIT
+  status run 5 "Распаковка архива"
+  mkdir -p "$DIR" && unzip -q -o -d "$DIR" "$OUT/$NAME" || { log "ОШИБКА: архив повреждён или нет места"; status error 0 "Не удалось распаковать архив"; exit 1; }
+;; esac
 finish() {
   if [ $ERRORS -eq 0 ]; then status done 100 "$1"; exit 0
   else status error 100 "Есть ошибки ($ERRORS), см. журнал"; exit 1; fi

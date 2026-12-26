@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Phone Backup</title>
+<style>
+:root{--bg:#f2f2f4;--card:#fcfcfe;--tx:#111;--sub:#77777c;--line:#e6e6ea;--blue:#0381fe;--red:#e0392b;--off:#c9c9ce}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#17171a;--tx:#fafafa;--sub:#98989f;--line:#2a2a2e;--blue:#3e91ff;--off:#4a4a50}}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--tx);font:16px/1.4 "SamsungOne",system-ui,Roboto,sans-serif;padding:env(safe-area-inset-top) 12px 130px}
+header{height:180px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+h1{font-size:33px;font-weight:400}header p{color:var(--sub);margin-top:6px;font-size:14px}
+.label{color:var(--sub);font-size:13px;font-weight:600;margin:18px 20px 8px}
+.card{background:var(--card);border-radius:26px;overflow:hidden}
+.row{display:flex;align-items:center;gap:14px;padding:15px 20px;position:relative}
+.row+.row::before{content:"";position:absolute;top:0;left:20px;right:20px;height:1px;background:var(--line)}
+.row div{flex:1;min-width:0}.row b{font-weight:400;font-size:17px;display:block}.row small{color:var(--sub);font-size:13px}
+input[type=checkbox]{appearance:none;width:42px;height:24px;border-radius:12px;background:var(--off);position:relative;flex:none;transition:.2s}
+input[type=checkbox]::after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;background:#fff;top:2px;left:2px;transition:.2s}
+input:checked{background:var(--blue)!important}input:checked::after{left:20px}
+select,input[type=text]{font:inherit;color:var(--blue);background:var(--line);border:0;border-radius:14px;padding:8px 12px}
+input[type=text]{width:100%;color:var(--tx);text-align:center}
+button{font:inherit;font-weight:600;border:0;border-radius:24px;padding:13px 22px;background:var(--line);color:var(--tx)}
+button.main{background:var(--blue);color:#fff;width:100%;margin-top:18px;padding:16px}
+button.danger{color:var(--red)}button:disabled{opacity:.4}
+#prog{display:none;margin-top:18px;padding:18px 20px}
+.bar{height:6px;border-radius:3px;background:var(--line);margin:12px 0;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--blue);transition:width .4s}
+pre{font:12px/1.5 ui-monospace,monospace;color:var(--sub);max-height:160px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+.note{color:var(--sub);font-size:13px;margin:12px 20px}
+.btns{display:flex;gap:8px;padding:0 16px 16px;flex-wrap:wrap}.btns button{flex:1 0 40%;padding:10px 12px;font-size:14px}
+.flash{padding-bottom:4px;border-top:1px solid var(--line)}.flash .box{padding:8px 20px 14px}.flash button{width:100%;margin-top:8px}
+nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom));background:var(--card);border-radius:32px;padding:6px;display:flex;gap:4px;box-shadow:0 6px 24px #0003}
+nav button{background:none;color:var(--sub);min-width:100px;padding:12px 14px}nav button.on{background:var(--line);color:var(--tx)}
+.page{display:none}.page.on{display:block}
+</style></head><body>
+<header><h1 id="title">Резервная копия</h1><p id="free">Память/PhoneBackup</p></header>
+
+<section class="page on" id="p0">
+ <div class="label">Что сохранить</div>
+ <div class="card">
+  <label class="row"><div><b>Важные разделы</b><small>IMEI (модем), persist, abl, xbl, boot, init_boot, vbmeta</small></div><input type="checkbox" id="parts" checked></label>
+  <label class="row"><div><b>Вся прошивка</b><small>Все разделы до 1 ГБ, кроме super и userdata</small></div><input type="checkbox" id="fullfw"></label>
+  <label class="row"><div><b>Root-модули</b><small>Файлы модулей и список root-доступа</small></div><input type="checkbox" id="modules" checked></label>
+  <label class="row"><div><b>LSPosed</b><small>APK, настройки и области действия</small></div><input type="checkbox" id="lsposed" checked></label>
+ </div>
+ <button class="main" id="go">Создать копию</button>
+ <p class="note">В копии есть IMEI и данные приложений. Никому её не отправляйте. Сброс телефона удалит внутреннюю память, поэтому держите копию и на компьютере.</p>
+</section>
+
+<section class="page" id="p1">
+ <div id="list"></div>
+</section>
+
+<section class="page" id="p2">
+ <div class="label">Автоматически</div>
+ <div class="card">
+  <div class="row"><div><b>По расписанию</b></div><select id="INTERVAL"><option value="0">Выкл</option><option value="1">Каждый день</option><option value="7">Раз в неделю</option><option value="30">Раз в месяц</option></select></div>
+  <label class="row"><div><b>При установке OTA</b><small>Копия до перезагрузки в новую прошивку</small></div><input type="checkbox" id="OTA"></label>
+  <div class="row"><div><b>Хранить копий</b><small>Старые удаляются после удачной новой</small></div><select id="KEEP"><option>1</option><option>2</option><option>3</option><option>5</option><option value="0">Все</option></select></div>
+ </div>
+</section>
+
+<div class="card" id="prog"><b id="msg"></b><div class="bar"><i id="fill"></i></div><pre id="log"></pre></div>
+
+<nav><button class="on" data-p="0">Бекап</button><button data-p="1">Копии</button><button data-p="2">Настройки</button></nav>
+
+<script>
+const $=id=>document.getElementById(id);
+const M='/data/adb/modules/phonebackup', O='/data/media/0/PhoneBackup', S='/data/adb/phonebackup';
+const NAME=/^[\w-][\w.-]*$/;
+let n=0, busy=false;
+function sh(cmd){return new Promise(res=>{
+  if(!window.ksu){res({code:1,out:''});return}
+  const cb='cb'+Date.now()+'_'+(n++);
+  window[cb]=(code,out)=>{delete window[cb];res({code,out:out||''})};
+  ksu.exec(cmd,'{}',cb);
+})}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}
+function setBusy(b){busy=b;document.querySelectorAll('#go,.btns button,.flash button').forEach(x=>x.disabled=b)}
+
+async function poll(){
+  const r=await sh(`cat ${S}/status; echo ----; tail -n 40 ${S}/log; echo ----; kill -0 $(cat ${S}/lock/pid) 2>/dev/null && echo alive`);
+  const [st='',log='',alive='']=r.out.split(/-{4}\n?/);
+  let [state,pct,msg]=st.trim().split('|');
+  const running=alive.includes('alive');
+  if(!state){if(running)setTimeout(poll,1000);else setBusy(false);return}
+  if(state==='run'&&!running){state='error';msg='Операция прервана'}
+  $('prog').style.display='block';$('msg').textContent=msg;$('fill').style.width=pct+'%';
+  $('msg').style.color=state==='error'?'var(--red)':'';
+  $('log').textContent=log;$('log').scrollTop=1e9;
+  setBusy(running);
+  if(running)setTimeout(poll,1000);else load();
+}
+async function start(cmd){
+  if(busy)return;setBusy(true);$('prog').style.display='block';$('msg').textContent='Запуск';
+  await sh(`rm -f ${S}/status; nohup sh ${M}/${cmd} >/dev/null 2>&1 &`);
+  setTimeout(poll,800);
+  $('prog').scrollIntoView({behavior:'smooth'});
+}
+$('go').onclick=()=>{
+  const w=['parts','fullfw','modules','lsposed'].filter(i=>$(i).checked);
+  if(w.length)start('backup.sh '+w.join(' '));
+};
+
+async function flashPanel(card,name){
+  const old=card.querySelector('.flash');if(old){old.remove();return}
+  const r=await sh(`ls -1 "${O}/${name}/partitions" | sed -n 's/\\.img$//p'`);
+  const parts=r.out.trim().split('\n').filter(x=>NAME.test(x));
+  const f=el('div','flash'),boxes=[];
+  for(const p of parts){
+    const row=el('label','row'),d=el('div'),c=el('input');c.type='checkbox';c.value=p;boxes.push(c);
+    d.append(el('b','',p));row.append(d,c);f.append(row);
+  }
+  const box=el('div','box');
+  box.append(el('small','',parts.length?'Неверный раздел может окирпичить телефон. Отмечайте только нужные и введите ПРОШИТЬ.':'В этой копии нет разделов.'));
+  if(parts.length){
+    const t=el('input');t.type='text';t.placeholder='ПРОШИТЬ';
+    const b=el('button','danger','Прошить выбранные');b.disabled=busy;
+    b.onclick=()=>{
+      const sel=boxes.filter(c=>c.checked).map(c=>c.value);
+      if(!sel.length)return alert('Отметьте разделы');
+      if(t.value.trim().toUpperCase()!=='ПРОШИТЬ')return alert('Введите слово ПРОШИТЬ');
+      if(confirm('Записать в телефон: '+sel.join(', ')+'?'))start(`restore.sh flash ${name} ${sel.join(' ')}`);
+    };
+    box.append(t,b);
+  }
+  f.append(box);card.append(f);
+}
+async function load(){
+  const r=await sh(`ls -1r ${O} | while read d; do [ -d "${O}/$d" ] && echo "$d|$(du -sh "${O}/$d" | cut -f1)"; done`);
+  const f=await sh(`df -h /data | awk 'END{print $4}'`);
+  if(f.out.trim())$('free').textContent='Свободно '+f.out.trim()+' · Память/PhoneBackup';
+  const L=$('list');L.textContent='';
+  const items=r.out.trim().split('\n').filter(x=>/^\d{4}-[\d_-]+\|/.test(x));
+  if(!items.length){const c=el('div','card'),row=el('div','row');row.append(el('div','','Копий пока нет'));c.append(row);L.append(c);return}
+  for(const it of items){
+    const [name,size]=it.split('|');
+    const c=el('div','card');c.style.marginBottom='12px';
+    const row=el('div','row'),d=el('div'),[day,time]=name.split('_');
+    d.append(el('b','',day+'  '+time.replace(/-/g,':')),el('small','',size));row.append(d);
+    const b=el('div','btns');
+    const add=(t,fn,cls)=>{const x=el('button',cls,t);x.disabled=busy;x.onclick=fn;b.append(x)};
+    add('Проверить',()=>start('restore.sh verify '+name));
+    add('Разделы…',()=>flashPanel(c,name),'danger');
+    add('Модули',()=>confirm('Восстановить root-модули? Несовместимый модуль может вызвать бутлуп.')&&start(`restore.sh ${name} modules`));
+    add('LSPosed',()=>confirm('Восстановить LSPosed-модули и заменить их настройки?')&&start(`restore.sh ${name} lsposed`));
+    add('Удалить',async()=>{if(!busy&&confirm('Удалить копию '+name+'?')){await sh(`rm -r -- '/data/media/0/PhoneBackup/${name}'`);load()}},'danger');
+    c.append(row,b);L.append(c);
+  }
+}
+async function loadConfig(){
+  const r=await sh(`cat ${S}/config`);
+  const c={INTERVAL:'7',OTA:'1',KEEP:'3'};
+  r.out.split('\n').forEach(l=>{const m=l.match(/^(\w+)=(\d+)$/);if(m)c[m[1]]=m[2]});
+  $('INTERVAL').value=c.INTERVAL;$('KEEP').value=c.KEEP;$('OTA').checked=c.OTA==='1';
+}
+['INTERVAL','OTA','KEEP'].forEach(i=>$(i).onchange=()=>
+  sh(`mkdir -p ${S}; printf 'INTERVAL=%d\\nOTA=%d\\nKEEP=%d\\n' ${+$('INTERVAL').value} ${$('OTA').checked?1:0} ${+$('KEEP').value} > ${S}/config`));
+const titles=['Резервная копия','Мои копии','Настройки'];
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  const i=+b.dataset.p;
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.page').forEach((p,k)=>p.classList.toggle('on',k===i));
+  $('title').textContent=titles[i];
+});
+load();loadConfig();
+sh(`cat ${S}/lock/pid`).then(r=>{if(r.out.trim())poll()});
+</script>
+</body></html>

@@ -132,7 +132,7 @@ async function load(){
   const f=await sh(`df -h /data | awk 'END{print $4}'`);
   if(f.out.trim())$('free').textContent='Свободно '+f.out.trim()+' · Память/PhoneBackup';
   const L=$('list');L.textContent='';
-  const items=r.out.trim().split('\n').filter(x=>/^\d{4}-[\d_-]+\|/.test(x));
+  const items=r.out.trim().split('\n').filter(x=>/^\d{4}-[\d_-]+(\.zip)?\|/.test(x));
   if(!items.length){const c=el('div','card'),row=el('div','row');row.append(el('div','','Копий пока нет'));c.append(row);L.append(c);return}
   for(const it of items){
     const [name,size]=it.split('|'),zip=name.endsWith('.zip');
